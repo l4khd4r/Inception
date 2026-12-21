@@ -1,10 +1,92 @@
-<html>
-    <head>
-        <title>Static Website</title>
-    </head>
-    <body>
-        <h1>
-            Hello World!
-        </h1>
-    </body>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Lakhdar - portfolio. Inception static website bonus.">
+    <title>Lakhdar | Portfolio</title>
+    <style>
+        :root {
+            --bg: #0d1117;
+            --card: #161b22;
+            --border: #30363d;
+            --text: #e6edf3;
+            --muted: #8b949e;
+            --accent: #58a6ff;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+            background: var(--bg);
+            color: var(--text);
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            line-height: 1.6;
+        }
+        main {
+            width: 100%;
+            max-width: 640px;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 2.5rem;
+        }
+        .tag {
+            display: inline-block;
+            font-size: .8rem;
+            color: var(--accent);
+            border: 1px solid var(--accent);
+            border-radius: 999px;
+            padding: .1rem .7rem;
+            margin-bottom: 1rem;
+        }
+        h1 { font-size: 2rem; margin-bottom: .5rem; }
+        p  { color: var(--muted); margin-bottom: 1rem; }
+        .btn {
+            display: inline-block;
+            margin-top: .5rem;
+            padding: .75rem 1.5rem;
+            background: var(--accent);
+            color: var(--bg);
+            font-weight: 600;
+            text-decoration: none;
+            border-radius: 8px;
+            transition: opacity .2s;
+        }
+        .btn:hover { opacity: .85; }
+        ul { list-style: none; margin-top: 2rem; border-top: 1px solid var(--border); padding-top: 1.5rem; }
+        li { color: var(--muted); font-size: .9rem; padding: .2rem 0; }
+        li code { color: var(--text); }
+        footer { margin-top: 1.5rem; font-size: .8rem; color: var(--muted); }
+    </style>
+</head>
+<body>
+    <main>
+        <span class="tag">Inception &middot; bonus static website</span>
+        <h1>Hi, I'm Lakhdar 👋</h1>
+        <p>
+            Student at 1337 (42 network). This page is served by the
+            <strong>NGINX</strong> container of my Inception project.
+        </p>
+        <p>
+            This is my portfolio. You'll find my projects, my experience and
+            how to reach me there:
+        </p>
+        <a class="btn" href="https://lakhdar.me" target="_blank" rel="noopener noreferrer">
+            Visit my portfolio &rarr; lakhdar.me
+        </a>
+
+        <ul>
+            <li>🐳 Each service runs in its own container, built from <code>debian:bookworm</code></li>
+            <li>🔒 TLS 1.2 / 1.3 only, through <code>nginx</code> on port 443</li>
+            <li>📝 WordPress + php-fpm, MariaDB, Redis cache</li>
+            <li>🧰 Bonus: FTP, Adminer, cAdvisor and this static site</li>
+        </ul>
+    </main>
+    <footer>mlakhdar.42.fr/portfolio &middot; <a href="https://lakhdar.me" style="color:inherit">lakhdar.me</a></footer>
+</body>
 </html>
