@@ -2,6 +2,11 @@
 
 set -e
 
+# Passwords come from Docker secrets, not from environment variables
+WORDPRESS_DB_PASSWORD="$(cat /run/secrets/db_password)"
+WORDPRESS_ADMIN_PASSWORD="$(cat /run/secrets/wp_admin_password)"
+WORDPRESS_USER_PASSWORD="$(cat /run/secrets/wp_user_password)"
+
 WP_PATH="/var/www/html"
 mkdir -p "$WP_PATH"
 cd "$WP_PATH"

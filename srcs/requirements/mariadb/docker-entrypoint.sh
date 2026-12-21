@@ -1,6 +1,10 @@
 #!/bin/bash
 set -e
 
+# Passwords come from Docker secrets, not from environment variables
+MARIADB_PASSWORD="$(cat /run/secrets/db_password)"
+MARIADB_ROOT_PASSWORD="$(cat /run/secrets/db_root_password)"
+
 echo "mariadbd is starting ..."
 mkdir -p /run/mysqld
 chown mysql:mysql /run/mysqld
@@ -28,6 +32,7 @@ FLUSH PRIVILEGES;
 EOF
 
 mariadb --user=root -p"${MARIADB_ROOT_PASSWORD}" < /tmp/init.sql
+rm -f /tmp/init.sql   # don't leave passwords lying around in the container
 
 echo "Shutting down temporary server..."
 mariadb-admin -u root -p"${MARIADB_ROOT_PASSWORD}" shutdown

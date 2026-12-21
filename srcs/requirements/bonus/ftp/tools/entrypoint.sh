@@ -1,6 +1,9 @@
 #!/bin/bash
 set -e
 
+# Password comes from a Docker secret, not from an environment variable
+FTP_PASSWORD="$(cat /run/secrets/ftp_password)"
+
 mkdir -p /var/run/vsftpd/empty
 mkdir -p /var/www/html
 
