@@ -27,7 +27,10 @@ data is stored using Docker named volumes.
 ``` text
 .
 ├── Makefile
+├── secrets/            # password files (git-ignored, created by `make secrets`)
 └── srcs
+    ├── .env            # non-sensitive configuration (git-ignored)
+    ├── .env.example
     ├── docker-compose.yml
     └── requirements
         ├── mariadb
@@ -91,7 +94,9 @@ cAdvisor-->Docker
 
 ### Static Website
 
--   Demonstrates serving additional content.
+-   A small landing page served by NGINX at `https://mlakhdar.42.fr/portfolio/`.
+-   It introduces me and links to my personal portfolio:
+    [lakhdar.me](https://lakhdar.me).
 
 ## Build
 
@@ -102,10 +107,13 @@ make
 ## Useful Commands
 
 ``` bash
-make
+make            # create secrets + data dirs, build and start everything
 make up
 make down
-make clean
+make secrets    # create missing password files in ./secrets
+make clean      # remove containers
+make fclean     # remove this project's containers, images, volumes and ~/data
+make help       # list all targets
 docker compose ps
 docker compose logs
 docker compose exec nginx bash
@@ -124,9 +132,11 @@ NGINX exposes port 443.
 
 ## Security
 
--   HTTPS enabled.
--   Environment variables used for configuration.
--   Credentials should never be committed.
+-   HTTPS only (TLSv1.2 / TLSv1.3) through NGINX on port 443.
+-   Passwords are stored as **Docker secrets** (`secrets/*.txt`), not
+    environment variables, so they do not appear in `docker inspect`.
+-   `.env` only holds non-sensitive configuration (domain, usernames...).
+-   `secrets/` and `.env` are git-ignored: credentials are never committed.
 -   Dedicated containers for every service.
 
 ## Design Choices
@@ -141,8 +151,24 @@ NGINX exposes port 443.
 
 ### Secrets vs Environment Variables
 
-Environment variables are convenient for configuration. Docker Secrets
-provide stronger protection for sensitive credentials.
+Environment variables are convenient for configuration, but they are
+visible to anyone who can run `docker inspect`, they appear in
+`/proc/<pid>/environ` and they are inherited by every child process.
+
+Docker secrets are files mounted read-only at `/run/secrets/<name>`, and
+only in the containers that list them. This project uses:
+
+- `.env` for configuration (domain, database name, usernames, Redis host).
+- Docker secrets for every password; each entrypoint reads them with
+  `PASS="$(cat /run/secrets/<name>)"`.
+
+| Secret file                    | Used by            | Purpose                    |
+|--------------------------------|--------------------|----------------------------|
+| `secrets/db_password.txt`      | mariadb, wordpress | MariaDB user password      |
+| `secrets/db_root_password.txt` | mariadb            | MariaDB root password      |
+| `secrets/wp_admin_password.txt`| wordpress          | WordPress admin password   |
+| `secrets/wp_user_password.txt` | wordpress          | WordPress author password  |
+| `secrets/ftp_password.txt`     | ftp                | FTP user password          |
 
 ### Docker Network vs Host Network
 

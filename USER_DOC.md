@@ -55,11 +55,17 @@ To stop the containers:
 make down
 ```
 
-To stop and remove all containers, images, networks, and volumes
-(depending on your Makefile implementation):
+To remove the containers:
 
 ``` bash
 make clean
+```
+
+To remove this project's containers, images, volumes **and the stored
+data** in `~/data` (WordPress files and database):
+
+``` bash
+make fclean
 ```
 
 ------------------------------------------------------------------------
@@ -88,6 +94,11 @@ Make sure your `/etc/hosts` file contains:
 
 Replace `mlakhdar` with your own 42 login if necessary.
 
+> Always use `https://mlakhdar.42.fr`, not `https://localhost`. WordPress
+> loads its CSS/JS from the configured domain, so through `localhost` the
+> page appears without styling. Accept the self-signed certificate warning
+> once for `mlakhdar.42.fr`.
+
 ------------------------------------------------------------------------
 
 # WordPress Administration Panel
@@ -98,7 +109,8 @@ Access the WordPress dashboard:
 https://mlakhdar.42.fr/wp-admin
 ```
 
-Login using the administrator credentials defined in your `.env` file.
+Log in with `WORDPRESS_ADMIN_USER` from `srcs/.env` and the password in
+`secrets/wp_admin_password.txt`.
 
 ------------------------------------------------------------------------
 
@@ -119,9 +131,9 @@ Use the following information:
 
 -   System: MariaDB
 -   Server: mariadb
--   Username: defined in `.env`
--   Password: defined in `.env`
--   Database: defined in `.env`
+-   Username: `MARIADB_USER` in `srcs/.env`
+-   Password: content of `secrets/db_password.txt`
+-   Database: `MARIADB_DATABASE` in `srcs/.env`
 
 ------------------------------------------------------------------------
 
@@ -136,8 +148,8 @@ Host: mlakhdar.42.fr or localhost
 Port: 21
 Protocol: FTP
 Encryption: Explicit FTP over TLS (if configured)
-Username: defined in .env
-Password: defined in .env
+Username: FTP_USER in srcs/.env
+Password: content of secrets/ftp_password.txt
 ```
 
 Recommended clients:
@@ -162,8 +174,9 @@ http://localhost:8081
 
 # Static Website
 
-the bonus static website is enabled, access it using the configured
-path or subdomain defined in the NGINX configuration.
+The bonus static website is a landing page served directly by NGINX.
+It presents me and links to my personal portfolio,
+[lakhdar.me](https://lakhdar.me).
 
 
 ``` text
@@ -175,18 +188,24 @@ https://mlakhdar.42.fr/portfolio
 
 # Credentials Management
 
-All credentials are stored in the `.env` file.
+Usernames and other settings are in `srcs/.env`. **Passwords are not in
+`.env`**: they are Docker secrets, one file per password in `secrets/`.
 
-Typical values include:
+| Secret file                    | Used by            | Purpose                    |
+|--------------------------------|--------------------|----------------------------|
+| `secrets/db_password.txt`      | mariadb, wordpress | MariaDB user password      |
+| `secrets/db_root_password.txt` | mariadb            | MariaDB root password      |
+| `secrets/wp_admin_password.txt`| wordpress          | WordPress admin password   |
+| `secrets/wp_user_password.txt` | wordpress          | WordPress author password  |
+| `secrets/ftp_password.txt`     | ftp                | FTP user password          |
 
--   WordPress administrator username
--   WordPress administrator password
--   WordPress user credentials
--   MariaDB user and password
--   MariaDB root password
--   FTP credentials
+-   They are created by `make secrets` (run automatically by `make`).
+-   To read one: `cat secrets/wp_admin_password.txt`
+-   Inside a container they are available at `/run/secrets/<name>`.
+-   To change one: edit the file, then run `make re`. This wipes the data,
+    because passwords are only applied on first setup.
 
-Never commit `.env` files or secrets to Git.
+Never commit `.env` or `secrets/` to Git (both are git-ignored).
 
 ------------------------------------------------------------------------
 

@@ -44,7 +44,10 @@ Recommended:
 
 ``` text
 Makefile
+secrets/              # password files, git-ignored
 srcs/
+    .env              # configuration, git-ignored
+    .env.example
     docker-compose.yml
     requirements/
 ```
@@ -55,21 +58,58 @@ Each service has its own Dockerfile.
 
 # Environment Configuration
 
-Create a `.env` file containing:
+Configuration is split in two: plain settings in `.env`, passwords in
+Docker secrets.
+
+## 1. `srcs/.env` (non-sensitive)
+
+``` bash
+cp srcs/.env.example srcs/.env
+```
+
+It contains:
 
 -   DOMAIN_NAME
--   MYSQL_DATABASE
--   MYSQL_USER
--   MYSQL_PASSWORD
--   MYSQL_ROOT_PASSWORD
--   WORDPRESS_ADMIN_USER
--   WORDPRESS_ADMIN_PASSWORD
--   WORDPRESS_USER
--   WORDPRESS_USER_PASSWORD
--   FTP credentials
--   Redis settings (if required)
+-   MARIADB_DATABASE, MARIADB_USER
+-   WORDPRESS_URL, WORDPRESS_TITLE
+-   WORDPRESS_ADMIN_USER, WORDPRESS_ADMIN_EMAIL (the admin username must not
+    contain `admin` / `administrator`)
+-   WORDPRESS_USER, WORDPRESS_USER_EMAIL
+-   REDIS_HOST, REDIS_PORT
+-   FTP_USER
 
-Never commit secrets.
+## 2. `secrets/` (passwords)
+
+``` bash
+make secrets
+```
+
+This creates one file per password (mode `600`, folder `700`). A missing
+file gets a random password; if an old `*_PASSWORD=` line is still in
+`.env`, its value is migrated instead. `make up` runs this automatically.
+
+| Secret file                    | Used by            | Purpose                    |
+|--------------------------------|--------------------|----------------------------|
+| `secrets/db_password.txt`      | mariadb, wordpress | MariaDB user password      |
+| `secrets/db_root_password.txt` | mariadb            | MariaDB root password      |
+| `secrets/wp_admin_password.txt`| wordpress          | WordPress admin password   |
+| `secrets/wp_user_password.txt` | wordpress          | WordPress author password  |
+| `secrets/ftp_password.txt`     | ftp                | FTP user password          |
+
+In `docker-compose.yml`, the top-level `secrets:` block points to these
+files, and each service lists only the secrets it needs. Inside the
+container they are mounted at `/run/secrets/<name>` and read by the
+entrypoint scripts:
+
+``` bash
+MARIADB_PASSWORD="$(cat /run/secrets/db_password)"
+```
+
+To change a password, edit the file and recreate the stack from scratch
+(`make re`), because MariaDB and WordPress only apply passwords on first
+setup.
+
+Never commit `.env` or `secrets/` (both are in `.gitignore`).
 
 ------------------------------------------------------------------------
 
@@ -108,14 +148,13 @@ make down
 # Remove Everything
 
 ``` bash
-make clean
+make clean     # remove the containers
+make fclean    # also remove this project's images, volumes and ~/data
 ```
 
-Remove unused objects:
-
-``` bash
-docker system prune -a
-```
+`fclean` only touches this project: other images and volumes on the
+machine are left alone. The data in `~/data` belongs to root/mysql, so it
+is deleted from inside a temporary container (no `sudo` needed).
 
 ------------------------------------------------------------------------
 
@@ -303,8 +342,11 @@ Typical targets:
 -   make
 -   make up
 -   make down
+-   make secrets
 -   make clean
+-   make fclean
 -   make re
+-   make help
 
 ------------------------------------------------------------------------
 
@@ -313,7 +355,7 @@ Typical targets:
 -   One service per container.
 -   No latest tags.
 -   No passwords in Dockerfiles.
--   Use environment variables.
+-   Passwords as Docker secrets, configuration as environment variables.
 -   Keep containers stateless.
 -   Store persistent data in Docker volumes.
 
