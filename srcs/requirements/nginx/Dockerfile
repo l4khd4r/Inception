@@ -1,7 +1,7 @@
 FROM debian:bookworm
 
 RUN apt update && \
-    apt install -y nginx openssl && \
+    apt install -y --no-install-recommends nginx openssl && \
     apt clean && \
     rm -rf /var/lib/apt/lists/*
 

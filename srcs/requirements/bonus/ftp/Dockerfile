@@ -2,10 +2,11 @@ FROM debian:bookworm
 
 
 
-RUN apt-get update && apt-get install -y \
+RUN apt-get update && apt-get install -y --no-install-recommends \
     vsftpd \
     passwd \
-    libpam0g
+    libpam0g \
+ && rm -rf /var/lib/apt/lists/*
 
 
 
