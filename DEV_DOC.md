@@ -95,6 +95,7 @@ file gets a random password; if an old `*_PASSWORD=` line is still in
 | `secrets/wp_admin_password.txt`| wordpress          | WordPress admin password   |
 | `secrets/wp_user_password.txt` | wordpress          | WordPress author password  |
 | `secrets/ftp_password.txt`     | ftp                | FTP user password          |
+| `secrets/redis_password.txt`   | redis, wordpress   | Redis password (`requirepass`) |
 
 In `docker-compose.yml`, the top-level `secrets:` block points to these
 files, and each service lists only the secrets it needs. Inside the
@@ -232,11 +233,137 @@ Deleting containers does not remove volumes.
 
 # Networking
 
-Containers communicate through an isolated Docker bridge network.
+Containers talk to each other by service name (Docker's internal DNS,
+e.g. `wordpress:9000`, `mariadb:3306`), over two networks:
 
-Only NGINX exposes HTTPS.
+``` text
+                 host :443        host 127.0.0.1:8080 / :8081     host :21
+                    │                         │                      │
+  ┌─ inception (bridge) ──────────────────────┼──────────────────────┼─┐
+  │  nginx ──fastcgi:9000──▶ wordpress     adminer    cadvisor      ftp │
+  └───────────────────────────────┼───────────┼────────────────────────┘
+  ┌─ backend (bridge, internal: true) ────────┼────────────────────────┐
+  │                           wordpress    adminer                     │
+  │                               │  └────┬───┘                        │
+  │                             redis   mariadb                        │
+  └────────────────────────────────────────────────────────────────────┘
+```
 
-Services communicate internally using service names.
+| Network     | Members                                   | Why                                   |
+|-------------|-------------------------------------------|---------------------------------------|
+| `inception` | nginx, wordpress, adminer, cadvisor, ftp  | Services that publish a port          |
+| `backend`   | wordpress, adminer, mariadb, redis        | `internal: true`: no host / internet  |
+
+Published ports:
+
+| Port                   | Service  | Reachable from     |
+|------------------------|----------|--------------------|
+| `443`                  | nginx    | everywhere         |
+| `21`, `30000-30009`    | ftp      | everywhere         |
+| `127.0.0.1:8080`       | adminer  | this machine only  |
+| `127.0.0.1:8081`       | cadvisor | this machine only  |
+
+------------------------------------------------------------------------
+
+# Hardening: Security & Performance
+
+## Secrets
+
+All passwords are Docker secrets (see *Environment Configuration*). They
+never appear in `docker inspect`, in `/proc/<pid>/environ` or in git.
+
+## Healthchecks and start order
+
+Every service has a `healthcheck`, so `docker ps` shows `(healthy)`:
+
+| Service   | Check                                                  |
+|-----------|--------------------------------------------------------|
+| mariadb   | `mariadb -h 127.0.0.1 -u$MARIADB_USER -p<secret> -e 'SELECT 1'` |
+| redis     | `redis-cli -a <secret> ping` returns `PONG`            |
+| wordpress | TCP connect to `127.0.0.1:9000` (php-fpm)              |
+| nginx     | TCP connect to `127.0.0.1:443`                         |
+| ftp       | TCP connect to `127.0.0.1:21`                          |
+| adminer   | `wget http://127.0.0.1:8080/`                          |
+| cadvisor  | `curl http://127.0.0.1:8080/healthz`                   |
+
+`depends_on: condition: service_healthy` makes them start in order:
+
+``` text
+mariadb + redis (healthy) → wordpress (healthy) → nginx
+mariadb (healthy)         → adminer
+```
+
+Bash's `/dev/tcp` is used where the image has no curl, so nothing extra
+is installed just for the check.
+
+MariaDB's first-setup server runs with `--skip-networking`: nothing can
+connect over TCP until the users and passwords exist, so the healthcheck
+(which uses TCP) can only pass on the final server.
+
+## MariaDB
+
+-   Temporary init server without networking (see above).
+-   `/tmp/init.sql` (contains passwords) is deleted right after use.
+-   Only on the `backend` network.
+
+## Redis
+
+-   `requirepass` set from `secrets/redis_password.txt`. `redis.conf` can't
+    read files, so `tools/entrypoint.sh` builds the final config in
+    `/run/redis.conf` (mode 600) at start.
+-   WordPress gets it through `WP_REDIS_PASSWORD`, written to
+    `wp-config.php` with `wp config set` on every start.
+-   Only on the `backend` network.
+
+## NGINX
+
+Security:
+
+-   TLSv1.2 / TLSv1.3 only, `ssl_prefer_server_ciphers on`.
+-   `server_tokens off`: the version is not shown in headers / error pages.
+-   Headers: `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`,
+    `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy`.
+-   `location ~ /\.` denies hidden files (`.git`, `.htaccess`, ...).
+-   `try_files $uri =404` before passing `.php` to php-fpm: only existing
+    files are executed.
+-   `include mime.types`: files are sent with the right `Content-Type`.
+
+Performance:
+
+-   `gzip` for text, CSS, JS, JSON, SVG.
+-   `ssl_session_cache`: returning clients skip the full TLS handshake.
+-   `sendfile`, `tcp_nopush`, `keepalive_timeout`.
+-   `expires 7d` on static assets (CSS, JS, images, fonts).
+-   `client_max_body_size 64M` for media uploads.
+
+## PHP-FPM / WordPress
+
+-   OPcache installed (compiled PHP is kept in memory).
+-   `upload_max_filesize` / `post_max_size` 64M (matches NGINX),
+    `memory_limit` 256M (in `conf/www.conf`).
+-   Redis object cache (redis-cache plugin).
+-   WordPress is downloaded at **build time** into `/usr/src/wordpress`, in
+    an early layer, and copied into the volume on first start. Startup no
+    longer needs the network, and changing the package list doesn't
+    re-download WordPress.
+
+## Images
+
+-   `--no-install-recommends` on every `apt install` (only what's needed;
+    `ca-certificates` and `php-opcache` added explicitly).
+-   `rm -rf /var/lib/apt/lists/*` in the same layer.
+-   Compare with `docker images`.
+
+## Quick checks
+
+``` bash
+docker ps                                            # all (healthy)
+curl -skI https://mlakhdar.42.fr | grep -iE 'server|strict|x-'
+curl -sk -H 'Accept-Encoding: gzip' -I https://mlakhdar.42.fr | grep -i encoding
+docker exec redis redis-cli ping                     # NOAUTH: password required
+docker exec wordpress wp redis status --allow-root   # Status: Connected
+docker inspect mariadb | grep -i password            # nothing
+```
 
 ------------------------------------------------------------------------
 

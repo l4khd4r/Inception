@@ -170,6 +170,9 @@ usage, memory usage, and network statistics.
 http://localhost:8081
 ```
 
+cAdvisor (like Adminer) only listens on `127.0.0.1`: it is reachable from
+the machine running the project, not from other computers.
+
 ------------------------------------------------------------------------
 
 # Static Website
@@ -198,6 +201,7 @@ Usernames and other settings are in `srcs/.env`. **Passwords are not in
 | `secrets/wp_admin_password.txt`| wordpress          | WordPress admin password   |
 | `secrets/wp_user_password.txt` | wordpress          | WordPress author password  |
 | `secrets/ftp_password.txt`     | ftp                | FTP user password          |
+| `secrets/redis_password.txt`   | redis, wordpress   | Redis password (`requirepass`) |
 
 -   They are created by `make secrets` (run automatically by `make`).
 -   To read one: `cat secrets/wp_admin_password.txt`
@@ -226,6 +230,11 @@ Expected services:
 -   ftp
 -   adminer
 -   cadvisor
+
+Each one should show `Up ... (healthy)`. Services start in order:
+mariadb and redis first, then wordpress, then nginx. On the very first
+start WordPress needs a minute to install; `(health: starting)` is normal
+during that time.
 
 ------------------------------------------------------------------------
 
@@ -308,6 +317,7 @@ Verify:
 
 -   PHP-FPM is running
 -   NGINX FastCGI configuration is correct
+-   `docker ps` shows wordpress as `(healthy)`; nginx waits for it
 
 ------------------------------------------------------------------------
 
@@ -326,9 +336,12 @@ Check:
 
 Verify:
 
--   Redis container is running
--   WordPress Redis plugin is enabled
+-   Redis container is running and `(healthy)`
+-   WordPress Redis plugin is enabled:
+    `docker exec wordpress wp redis status --allow-root`
 -   Redis host is set to `redis`
+-   Redis requires a password (`secrets/redis_password.txt`):
+    `docker exec redis redis-cli -a "$(cat secrets/redis_password.txt)" ping`
 
 ------------------------------------------------------------------------
 

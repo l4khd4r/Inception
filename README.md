@@ -127,8 +127,15 @@ Two Docker named volumes persist: - WordPress files - MariaDB database
 
 ## Networking
 
-All services communicate through a dedicated Docker bridge network. Only
-NGINX exposes port 443.
+Two Docker bridge networks:
+
+-   `inception`: nginx, wordpress and the bonus services that publish a port.
+-   `backend` (`internal: true`): mariadb and redis. It has no route to the
+    host or the internet, so the databases cannot be reached from outside.
+    wordpress and adminer are connected to both networks.
+
+Only NGINX is reachable from the outside on port 443 (plus FTP on 21).
+Adminer and cAdvisor only listen on `127.0.0.1`.
 
 ## Security
 
@@ -137,7 +144,27 @@ NGINX exposes port 443.
     environment variables, so they do not appear in `docker inspect`.
 -   `.env` only holds non-sensitive configuration (domain, usernames...).
 -   `secrets/` and `.env` are git-ignored: credentials are never committed.
+-   Redis is protected by a password (also a Docker secret).
+-   MariaDB and Redis live on an internal network, unreachable from outside.
+-   Adminer and cAdvisor are bound to `127.0.0.1` only.
+-   NGINX hides its version and sends security headers (HSTS, `nosniff`,
+    `X-Frame-Options`, `Referrer-Policy`); hidden files (`.git`, `.htaccess`)
+    are denied.
 -   Dedicated containers for every service.
+
+## Reliability & Performance
+
+-   **Healthchecks** on every service; containers start in order
+    (`depends_on: condition: service_healthy`):
+    mariadb + redis → wordpress → nginx.
+-   **NGINX**: gzip compression, TLS session cache, `sendfile`, keepalive,
+    7-day browser cache for static assets.
+-   **PHP**: OPcache enabled; uploads up to 64M.
+-   **WordPress** cached in Redis, and downloaded at image build time
+    (no download at first start).
+-   **Smaller images**: `--no-install-recommends` and apt cache removed.
+
+Details: see the *Hardening* section of [DEV_DOC.md](DEV_DOC.md).
 
 ## Design Choices
 
@@ -169,11 +196,13 @@ only in the containers that list them. This project uses:
 | `secrets/wp_admin_password.txt`| wordpress          | WordPress admin password   |
 | `secrets/wp_user_password.txt` | wordpress          | WordPress author password  |
 | `secrets/ftp_password.txt`     | ftp                | FTP user password          |
+| `secrets/redis_password.txt`   | redis, wordpress   | Redis password (`requirepass`) |
 
 ### Docker Network vs Host Network
 
 A bridge network isolates containers while allowing controlled
-communication. Host networking removes isolation.
+communication. Host networking removes isolation. This project goes one
+step further with an `internal` network for the databases.
 
 ### Volumes vs Bind Mounts
 
