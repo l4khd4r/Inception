@@ -12,7 +12,8 @@ SECRETS     = db_password:MARIADB_PASSWORD \
             db_root_password:MARIADB_ROOT_PASSWORD \
             wp_admin_password:WORDPRESS_ADMIN_PASSWORD \
             wp_user_password:WORDPRESS_USER_PASSWORD \
-            ftp_password:FTP_PASSWORD
+            ftp_password:FTP_PASSWORD \
+            redis_password:REDIS_PASSWORD
 
 DATA_DIR    = $(PROJECT_ROOT)/data
 WP_DATA     = $(DATA_DIR)/wordpress

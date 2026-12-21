@@ -1,6 +1,6 @@
 FROM debian:bookworm 
 
-RUN apt-get update && apt-get install -y redis-server \
+RUN apt-get update && apt-get install -y --no-install-recommends redis-server \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
@@ -8,4 +8,7 @@ RUN apt-get update && apt-get install -y redis-server \
 COPY conf/redis.conf /etc/redis/redis.conf
 
 
-CMD ["redis-server", "/etc/redis/redis.conf"]
+COPY tools/entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod +x /usr/local/bin/entrypoint.sh
+
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

@@ -6,6 +6,7 @@ set -e
 WORDPRESS_DB_PASSWORD="$(cat /run/secrets/db_password)"
 WORDPRESS_ADMIN_PASSWORD="$(cat /run/secrets/wp_admin_password)"
 WORDPRESS_USER_PASSWORD="$(cat /run/secrets/wp_user_password)"
+REDIS_PASSWORD="$(cat /run/secrets/redis_password)"
 
 WP_PATH="/var/www/html"
 mkdir -p "$WP_PATH"
@@ -69,6 +70,10 @@ if ! wp --path="$WP_PATH" plugin is-installed redis-cache --allow-root; then
     echo "Installing redis-cache plugin..."
     wp --path="$WP_PATH" plugin install redis-cache --activate --allow-root
 fi
+
+# our wp-config.php has no "stop editing" comment, so anchor on $table_prefix
+wp --path="$WP_PATH" config set WP_REDIS_PASSWORD "$REDIS_PASSWORD" \
+    --anchor='$table_prefix' --placement=before --allow-root --quiet
 
 echo "Enabling Redis Cache..."
 wp --path="$WP_PATH" redis enable --allow-root || true

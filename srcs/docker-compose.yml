@@ -21,7 +21,7 @@ services:
     volumes:
       - mariadb_data:/var/lib/mysql
     networks:
-      - inception
+      - backend
 
   wordpress:
     build:
@@ -52,6 +52,7 @@ services:
       - db_password
       - wp_admin_password
       - wp_user_password
+      - redis_password
     expose:
       - "9000"
     healthcheck:
@@ -64,6 +65,7 @@ services:
       - wordpress_data:/var/www/html
     networks:
       - inception
+      - backend
 
   nginx:
     build:
@@ -92,16 +94,18 @@ services:
       context: ./requirements/bonus/redis
     container_name: redis
     restart: always
+    secrets:
+      - redis_password
     expose:
       - "6379"
     healthcheck:
-      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      test: ["CMD-SHELL", "redis-cli --no-auth-warning -a \"$$(cat /run/secrets/redis_password)\" ping | grep -q PONG"]
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 5s
     networks:
-      - inception
+      - backend
 
   ftp:
     build:
@@ -135,6 +139,7 @@ services:
       - "127.0.0.1:8080:8080"
     networks:
       - inception
+      - backend
     depends_on:
       mariadb:
         condition: service_healthy
@@ -151,7 +156,7 @@ services:
     container_name: cadvisor
     restart: always
     ports:
-      - "8081:8080"
+      - "127.0.0.1:8081:8080"
     volumes:
       # Access host root filesystem for overall system metrics
       - /:/rootfs:ro
@@ -186,6 +191,8 @@ secrets:
     file: ../secrets/wp_user_password.txt
   ftp_password:
     file: ../secrets/ftp_password.txt
+  redis_password:
+    file: ../secrets/redis_password.txt
 
 volumes:
   mariadb_data:
@@ -210,5 +217,11 @@ volumes:
       o: bind
 
 networks:
+  # front network: nginx, wordpress and the services that publish a port
   inception:
     driver: bridge
+  # back network: databases only. internal = no route to the host / internet,
+  # so mariadb and redis can't be reached from outside at all
+  backend:
+    driver: bridge
+    internal: true
