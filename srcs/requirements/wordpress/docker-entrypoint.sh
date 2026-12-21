@@ -18,10 +18,8 @@ done
 echo "MariaDB is ready."
 
 if [ ! -f index.php ]; then
-    echo "Downloading WordPress..."
-    wget https://wordpress.org/latest.tar.gz
-    tar -xzf latest.tar.gz --strip-components=1
-    rm latest.tar.gz
+    echo "Copying WordPress files into the volume..."
+    cp -a /usr/src/wordpress/. "$WP_PATH"/
 fi
 
 if [ ! -f wp-config.php ]; then

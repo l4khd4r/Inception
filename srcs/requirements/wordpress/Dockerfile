@@ -21,6 +21,13 @@ RUN wget https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.ph
     -O /usr/local/bin/wp \
  && chmod +x /usr/local/bin/wp
 
+# Download WordPress at build time (cached in the image layer) instead of at
+# every first start: faster, works offline and keeps the healthcheck short.
+RUN mkdir -p /usr/src/wordpress \
+ && wget -q https://wordpress.org/latest.tar.gz -O /tmp/wordpress.tar.gz \
+ && tar -xzf /tmp/wordpress.tar.gz -C /usr/src/wordpress --strip-components=1 \
+ && rm /tmp/wordpress.tar.gz
+
 RUN rm /etc/php/8.2/fpm/pool.d/www.conf
 
 COPY conf/www.conf /etc/php/8.2/fpm/pool.d/www.conf

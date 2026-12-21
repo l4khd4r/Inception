@@ -14,7 +14,7 @@ if [ ! -d "/var/lib/mysql/mysql" ]; then
     mariadb-install-db --user=mysql --datadir=/var/lib/mysql
 fi
 
-mariadbd --user=mysql --console --datadir=/var/lib/mysql &
+mariadbd --user=mysql --console --skip-networking --datadir=/var/lib/mysql &
 TMP_PID=$!
 
 echo "Waiting for mariadbd to start ..."
