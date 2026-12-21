@@ -21,7 +21,7 @@ DB_DATA     = $(DATA_DIR)/mariadb
 
 all: up
 
-up: directories secrets
+up: env directories secrets
 	$(COMPOSE_CMD) up -d --build
 
 build:
@@ -47,6 +47,17 @@ restart: down up
 directories:
 	mkdir -p $(WP_DATA)
 	mkdir -p $(DB_DATA)
+
+# Create srcs/.env from srcs/.env.example (never overwrites an existing one).
+# PROJECT_ROOT is set to the current user's home, so it works on any machine.
+env:
+	@if [ -f $(ENV_FILE) ]; then \
+		echo "$(ENV_FILE) already exists, not touching it"; \
+	else \
+		sed 's|^PROJECT_ROOT=.*|PROJECT_ROOT=$(HOME)|' $(ENV_FILE).example > $(ENV_FILE); \
+		chmod 600 $(ENV_FILE); \
+		echo "created $(ENV_FILE) from $(ENV_FILE).example"; \
+	fi
 
 # Create one file per password in ./secrets (never committed).
 # Reuses the old value from .env if it is still there, otherwise generates a random one.
@@ -78,6 +89,7 @@ re: fclean all
 
 help:
 	@echo "make / make up   build and start all services"
+	@echo "make env         create srcs/.env from srcs/.env.example"
 	@echo "make secrets     create missing password files in ./secrets"
 	@echo "make build       build images only"
 	@echo "make start|stop  start / stop existing containers"
@@ -89,4 +101,4 @@ help:
 	@echo "make fclean      remove containers, images, volumes and $(DATA_DIR)"
 	@echo "make re          fclean + up"
 
-.PHONY: all up build start stop down logs ps restart directories secrets clean fclean re help
+.PHONY: all up build start stop down logs ps restart directories env secrets clean fclean re help
