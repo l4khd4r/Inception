@@ -107,9 +107,10 @@ make
 ## Useful Commands
 
 ``` bash
-make            # create secrets + data dirs, build and start everything
+make            # create .env, secrets and data dirs, build and start everything
 make up
 make down
+make env        # create srcs/.env from srcs/.env.example
 make secrets    # create missing password files in ./secrets
 make clean      # remove containers
 make fclean     # remove this project's containers, images, volumes and ~/data

@@ -64,8 +64,12 @@ Docker secrets.
 ## 1. `srcs/.env` (non-sensitive)
 
 ``` bash
-cp srcs/.env.example srcs/.env
+make env
 ```
+
+This copies `srcs/.env.example` to `srcs/.env` and sets `PROJECT_ROOT` to
+your home directory. It never overwrites an existing `.env`, and `make up`
+runs it automatically. Edit the file afterwards if needed.
 
 It contains:
 
@@ -469,6 +473,7 @@ Typical targets:
 -   make
 -   make up
 -   make down
+-   make env
 -   make secrets
 -   make clean
 -   make fclean
